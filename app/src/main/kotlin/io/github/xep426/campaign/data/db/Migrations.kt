@@ -94,6 +94,22 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
 
         db.execSQL("UPDATE daily_tasks SET completedOn = date WHERE completed = 1")
 
+        // INDICES ARE PART OF THE SCHEMA ROOM VALIDATES, and forgetting
+        // them is what made the first version of this migration fail: Room
+        // compared the table it found against StepEntity, saw one index
+        // missing and one that should not exist, rolled the whole upgrade
+        // back and threw. The database stayed on 3 and the app crashed on
+        // every launch — silently, because a rollback leaves no trace in
+        // the data.
+        //
+        // completedOn is indexed because staleness reads it constantly;
+        // (date, slot) goes because both of its columns are now dead.
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_daily_tasks_completedOn " +
+                "ON daily_tasks (completedOn)"
+        )
+        db.execSQL("DROP INDEX IF EXISTS index_daily_tasks_date_slot")
+
         // Pin the three oldest. The subquery counts how many active
         // campaigns are older, which is that campaign's rank; anything
         // ranked 3 or beyond is left unpinned.

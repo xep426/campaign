@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 4,
-    "identityHash": "05d85ec077e0da8400f2337292eb919a",
+    "identityHash": "82542ef44b6e3be9d562dcaac3c1d290",
     "entities": [
       {
         "tableName": "daily_tasks",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `date` TEXT NOT NULL, `slot` INTEGER NOT NULL, `completed` INTEGER NOT NULL, `campaignId` INTEGER, `position` INTEGER NOT NULL, `completedOn` TEXT, FOREIGN KEY(`campaignId`) REFERENCES `campaigns`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `date` TEXT NOT NULL, `slot` INTEGER NOT NULL, `completed` INTEGER NOT NULL, `campaignId` INTEGER, `position` INTEGER NOT NULL DEFAULT 0, `completedOn` TEXT, FOREIGN KEY(`campaignId`) REFERENCES `campaigns`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -47,7 +47,8 @@
             "fieldPath": "position",
             "columnName": "position",
             "affinity": "INTEGER",
-            "notNull": true
+            "notNull": true,
+            "defaultValue": "0"
           },
           {
             "fieldPath": "completedOn",
@@ -156,7 +157,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '05d85ec077e0da8400f2337292eb919a')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '82542ef44b6e3be9d562dcaac3c1d290')"
     ]
   }
 }

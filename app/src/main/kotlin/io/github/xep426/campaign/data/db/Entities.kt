@@ -1,5 +1,6 @@
 package io.github.xep426.campaign.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -55,7 +56,17 @@ data class StepEntity(
     val slot: Int = 0,
     val completed: Boolean = false,
     val campaignId: Long? = null,
-    /** Order within the campaign. Ties break on id, so 0 means "oldest". */
+    /**
+     * Order within the campaign. Ties break on id, so 0 means "oldest".
+     *
+     * The defaultValue is DECLARED, not decorative. SQLite cannot add a
+     * NOT NULL column without one, so MIGRATION_3_4 has to write DEFAULT 0
+     * into the table — and Room compares default values when it validates
+     * a migration. An entity that stays silent about it describes a
+     * different table than the one the migration builds, and Room rejects
+     * the upgrade. It did.
+     */
+    @ColumnInfo(defaultValue = "0")
     val position: Int = 0,
     /** ISO-8601, null while open. Sorts and compares correctly as text. */
     val completedOn: String? = null,
