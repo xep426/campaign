@@ -28,10 +28,12 @@ import androidx.compose.ui.window.Dialog
 import io.github.xep426.campaign.R
 import io.github.xep426.campaign.ui.theme.AppColors
 import io.github.xep426.campaign.ui.theme.MonoLabel
+import io.github.xep426.campaign.ui.theme.MonoMeta
 import io.github.xep426.campaign.ui.theme.SpaceLg
 import io.github.xep426.campaign.ui.theme.SpaceMd
 import io.github.xep426.campaign.ui.theme.SpaceSm
 import java.time.LocalTime
+import java.util.Locale
 
 /** The shared dialog shell: one surface, one hairline, generous padding. */
 @Composable
@@ -227,3 +229,95 @@ private fun StepperArrow(glyph: String, onClick: () -> Unit) {
 
 private val SpaceXsLocal = 4.dp
 private const val MINUTE_STEP = 5
+
+/**
+ * The settings sheet: appearance, and what a week is worth.
+ *
+ * A dialog rather than a fourth tab. Settings are not a place you go, they
+ * are a thing you adjust and leave — and the app has exactly three places
+ * worth navigating to. If this ever grows past a screenful, that is the
+ * signal it should become a screen, not the signal to shrink the type.
+ */
+@Composable
+fun SettingsDialog(
+    dark: Boolean,
+    weeklyBudget: Int,
+    perSlot: Double,
+    onSetDark: (Boolean) -> Unit,
+    onSetBudget: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        DialogCard {
+            Text(
+                text = stringResource(R.string.settings_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = AppColors.paper,
+            )
+
+            Text(
+                text = stringResource(R.string.settings_theme).uppercase(Locale.getDefault()),
+                style = MonoMeta,
+                color = AppColors.muted,
+            )
+            SegmentedSwitch(
+                labels = listOf(
+                    stringResource(R.string.settings_theme_dusk),
+                    stringResource(R.string.settings_theme_daylight),
+                ),
+                selected = if (dark) 0 else 1,
+                onSelect = { onSetDark(it == 0) },
+            )
+
+            Text(
+                text = stringResource(R.string.settings_budget).uppercase(Locale.getDefault()),
+                style = MonoMeta,
+                color = AppColors.muted,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                // Steps of five, not a keyboard. The number is a judgement
+                // call about money, not a measurement — nobody needs 47.
+                Stepper(label = "−", onClick = { onSetBudget(weeklyBudget - 5) })
+                Text(
+                    text = "$weeklyBudget €",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = AppColors.paper,
+                )
+                Stepper(label = "+", onClick = { onSetBudget(weeklyBudget + 5) })
+            }
+            Text(
+                // The derived number, shown because it is the one you feel.
+                // "50 a week" is abstract; "about 17 for this one thing" is
+                // what you weigh when you decide whether to bother.
+                text = stringResource(
+                    R.string.settings_budget_per_slot,
+                    String.format(Locale.getDefault(), "%.2f", perSlot),
+                ),
+                style = MonoMeta,
+                color = AppColors.muted,
+            )
+
+            PrimaryButton(
+                text = stringResource(R.string.settings_done),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Stepper(label: String, onClick: () -> Unit) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.headlineSmall,
+        color = AppColors.ember,
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 8.dp),
+    )
+}

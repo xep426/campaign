@@ -180,4 +180,14 @@
     <string name="msg_pinned">„%1$s" wird verfolgt</string>
     <string name="msg_unpinned">„%1$s" nicht mehr verfolgt</string>
     <string name="msg_slots_full">Alle drei Plätze belegt. Löse erst eins.</string>
+
+    <!-- ===== Einstellungen ===== -->
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_open">Einstellungen öffnen</string>
+    <string name="settings_theme">Erscheinung</string>
+    <string name="settings_theme_dusk">Dämmerung</string>
+    <string name="settings_theme_daylight">Tageslicht</string>
+    <string name="settings_budget">Wochenbudget</string>
+    <string name="settings_budget_per_slot">≈ %1$s € je Vorhaben</string>
+    <string name="settings_done">Fertig</string>
 </resources>

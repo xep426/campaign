@@ -183,4 +183,14 @@
     <string name="msg_pinned">Pushing 201c%1$s201d</string>
     <string name="msg_unpinned">201c%1$s201d no longer pushed</string>
     <string name="msg_slots_full">All three places taken. Let one go first.</string>
+
+    <!-- ===== Settings ===== -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_open">Open settings</string>
+    <string name="settings_theme">Appearance</string>
+    <string name="settings_theme_dusk">Dusk</string>
+    <string name="settings_theme_daylight">Daylight</string>
+    <string name="settings_budget">Weekly budget</string>
+    <string name="settings_budget_per_slot">≈ %1$s € per undertaking</string>
+    <string name="settings_done">Done</string>
 </resources>

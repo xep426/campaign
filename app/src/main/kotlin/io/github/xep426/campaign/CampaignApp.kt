@@ -39,9 +39,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.xep426.campaign.ui.ThemeViewModel
+import io.github.xep426.campaign.ui.SettingsUiState
+import io.github.xep426.campaign.ui.SettingsViewModel
 import io.github.xep426.campaign.ui.UiMessage
 import io.github.xep426.campaign.ui.components.Hairline
+import io.github.xep426.campaign.ui.components.SettingsDialog
 import io.github.xep426.campaign.ui.campaigns.CampaignsScreen
 import io.github.xep426.campaign.ui.campaigns.CampaignsViewModel
 import io.github.xep426.campaign.ui.history.HistoryScreen
@@ -72,17 +74,26 @@ private enum class Tab(@param:StringRes val labelRes: Int) {
  */
 @Composable
 fun CampaignApp() {
-    val theme: ThemeViewModel = hiltViewModel()
-    val dark by theme.dark.collectAsStateWithLifecycle()
+    val settings: SettingsViewModel = hiltViewModel()
+    val state by settings.ui.collectAsStateWithLifecycle()
 
-    CampaignTheme(palette = if (dark) DuskPalette else DaylightPalette) {
-        MainShell(dark = dark, onToggleTheme = theme::toggle)
+    CampaignTheme(palette = if (state.dark) DuskPalette else DaylightPalette) {
+        MainShell(
+            settings = state,
+            onSetDark = settings::setDark,
+            onSetBudget = settings::setWeeklyBudget,
+        )
     }
 }
 
 @Composable
-private fun MainShell(dark: Boolean, onToggleTheme: () -> Unit) {
+private fun MainShell(
+    settings: SettingsUiState,
+    onSetDark: (Boolean) -> Unit,
+    onSetBudget: (Int) -> Unit,
+) {
     var tab by remember { mutableStateOf(Tab.TODAY) }
+    var settingsOpen by remember { mutableStateOf(false) }
     val snackbars = remember { SnackbarHostState() }
 
     Scaffold(
@@ -153,31 +164,42 @@ private fun MainShell(dark: Boolean, onToggleTheme: () -> Unit) {
             // all three. Aligned to the top-right corner, where the screens
             // keep their margin free — every tab starts with an eyebrow on
             // the left and nothing on the right.
-            ThemeToggle(
-                dark = dark,
-                onClick = onToggleTheme,
+            SettingsButton(
+                onClick = { settingsOpen = true },
                 modifier = Modifier.align(Alignment.TopEnd),
             )
         }
     }
+
+    if (settingsOpen) {
+        SettingsDialog(
+            dark = settings.dark,
+            weeklyBudget = settings.weeklyBudget,
+            perSlot = settings.perSlot,
+            onSetDark = onSetDark,
+            onSetBudget = onSetBudget,
+            onDismiss = { settingsOpen = false },
+        )
+    }
 }
 
 /**
- * Dusk or daylight, as one glyph.
+ * The way into settings, in the corner every screen keeps free.
  *
- * A half-filled circle rather than a sun or a moon: those need two icons
- * and a decision about whether the icon shows the state or the action,
- * which is the classic way a theme toggle ends up meaning the opposite of
- * what a user reads. A half circle just flips, and the filled half says
- * which side is currently dark.
+ * It replaced a half-filled circle that toggled the theme directly. One
+ * tap was cheaper than two, but a corner holds one control and the theme
+ * stopped being the only thing worth adjusting — the weekly budget decides
+ * what every undertaking is worth. A door scales; a switch does not.
  *
- * Text rather than a drawable, like the ⋯ menu and the widget's ›. The
- * app draws its small controls with glyphs and this is one of them.
+ * Text rather than a drawable, like the ⋯ menu and the widget's ›. The app
+ * draws its small controls with glyphs, and this one is checked on a real
+ * screen because a gear is exactly the kind of character a font may decide
+ * to render as a colour emoji.
  */
 @Composable
-private fun ThemeToggle(dark: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun SettingsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Text(
-        text = if (dark) "◐" else "◑",
+        text = "⚙",
         style = MaterialTheme.typography.titleMedium,
         color = AppColors.muted,
         modifier = modifier
