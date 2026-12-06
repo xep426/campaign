@@ -30,12 +30,12 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.xep426.campaign.R
-import io.github.xep426.campaign.domain.model.Campaign
 import io.github.xep426.campaign.domain.model.Step
+import io.github.xep426.campaign.domain.model.Week
 import io.github.xep426.campaign.ui.components.CompletionMark
 import io.github.xep426.campaign.ui.components.Eyebrow
 import io.github.xep426.campaign.ui.components.GhostAction
-import io.github.xep426.campaign.ui.components.InlineEntry
+import io.github.xep426.campaign.ui.components.euros
 import io.github.xep426.campaign.ui.theme.AppColors
 import io.github.xep426.campaign.ui.theme.MonoMeta
 import io.github.xep426.campaign.ui.theme.ScreenPadding
@@ -43,31 +43,29 @@ import io.github.xep426.campaign.ui.theme.SpaceLg
 import io.github.xep426.campaign.ui.theme.SpaceMd
 import io.github.xep426.campaign.ui.theme.SpaceSm
 import io.github.xep426.campaign.ui.theme.SpaceXl
-import java.time.LocalDate
 import java.util.Locale
 
 /**
- * What you are pushing: at most three campaigns, one next step each.
+ * The week: three slots, and what finishing them is worth.
  *
- * This replaced the Today screen, and the difference is the whole rework.
- * Today showed three slots that emptied every night; this shows three
- * campaigns that stay until they are finished. The number is the same and
- * means something else — it is now a limit on how much you are PUSHING
- * rather than on what a single day may contain.
+ * THE ESCALATION IS THE WHOLE DESIGN and it is drawn rather than
+ * announced. An undertaking left undone comes back taking two slots, then
+ * three — so by its third week there is physically no room beside it. The
+ * app never says "you have been avoiding this"; the week simply has
+ * nothing else in it, which is the same sentence without the tone.
  *
- * ONE STEP PER CAMPAIGN IS VISIBLE, deliberately. A campaign may hold
- * twenty steps; showing them all here would turn the questlog back into
- * the backlog this app refuses. The next one is the only one you can act
- * on anyway, and the rest are a tap away on Campaigns.
+ * Because the slots it takes are also what it pays, the dreaded thing is
+ * worth the most. That is the point: the app pays for overcoming, not for
+ * size.
  */
 @Composable
 fun QuestlogScreen(
-    state: QuestlogUiState,
-    onComplete: (Step) -> Unit,
-    onAddStep: (Campaign, String) -> Unit,
-    onUnpin: (Campaign) -> Unit,
-    onCompleteCampaign: (Campaign) -> Unit,
-    onGoToCampaigns: () -> Unit,
+    state: WeekUiState,
+    onFinish: (Step) -> Unit,
+    onUnfinish: (Step) -> Unit,
+    onUnslot: (Step) -> Unit,
+    onStrike: (Step) -> Unit,
+    onPick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -83,12 +81,16 @@ fun QuestlogScreen(
         item {
             Column {
                 Eyebrow(
-                    stringResource(R.string.questlog_count, state.pinned.size, Campaign.SLOTS),
-                    AppColors.muted,
+                    stringResource(
+                        R.string.week_earned,
+                        euros(state.earnedCents),
+                        euros(Week.SLOTS * state.slotValueCents),
+                    ),
+                    if (state.isSpent) AppColors.sage else AppColors.muted,
                 )
                 Spacer(Modifier.height(SpaceSm))
                 Text(
-                    text = stringResource(R.string.questlog_title),
+                    text = stringResource(R.string.week_title),
                     style = MaterialTheme.typography.headlineLarge,
                     color = AppColors.paper,
                 )
@@ -96,71 +98,87 @@ fun QuestlogScreen(
             }
         }
 
-        items(state.pinned, key = { it.id }) { campaign ->
-            PinnedCard(
-                campaign = campaign,
-                today = state.today,
-                onComplete = onComplete,
-                onAddStep = { onAddStep(campaign, it) },
-                onUnpin = { onUnpin(campaign) },
-                onCompleteCampaign = { onCompleteCampaign(campaign) },
+        items(state.slotted, key = { it.id }) { step ->
+            SlotCard(
+                step = step,
+                valueCents = state.valueOf(step),
+                onFinish = { onFinish(step) },
+                onUnfinish = { onUnfinish(step) },
+                onUnslot = { onUnslot(step) },
+                onStrike = { onStrike(step) },
             )
         }
 
-        // The free slots are drawn, not omitted. An empty place says the
-        // limit exists and that you have not spent it; leaving it out
-        // would make three campaigns and one campaign look like the same
-        // screen with different amounts of content.
+        // Free places are drawn, not omitted. An empty one says the limit
+        // exists and that you have not spent it; leaving it out would make
+        // a full week and a bare week look like the same screen with
+        // different amounts of content.
         items(state.freeSlots) {
             EmptySlot(
-                hasAny = state.hasAny,
-                onClick = onGoToCampaigns,
+                valueCents = state.slotValueCents,
+                hasPool = state.pool.isNotEmpty(),
+                onClick = onPick,
             )
         }
     }
 }
 
 @Composable
-private fun PinnedCard(
-    campaign: Campaign,
-    today: LocalDate,
-    onComplete: (Step) -> Unit,
-    onAddStep: (String) -> Unit,
-    onUnpin: () -> Unit,
-    onCompleteCampaign: () -> Unit,
+private fun SlotCard(
+    step: Step,
+    valueCents: Int,
+    onFinish: () -> Unit,
+    onUnfinish: () -> Unit,
+    onUnslot: () -> Unit,
+    onStrike: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    var adding by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(AppColors.surfaceCard, RoundedCornerShape(16.dp))
-            .border(1.dp, AppColors.line, RoundedCornerShape(16.dp))
-            .padding(SpaceMd),
+            .border(
+                1.dp,
+                // A climber wears an ember edge. It is the only difference
+                // between one slot and three that you can see without
+                // reading, and the one worth seeing.
+                if (step.level > 0) AppColors.ember.copy(alpha = 0.45f) else AppColors.line,
+                RoundedCornerShape(16.dp),
+            )
+            // Height follows the slots it occupies, so a thing that eats
+            // the week looks like it eats the week.
+            .padding(vertical = SpaceMd + (SpaceLg * (step.slots - 1)), horizontal = SpaceMd),
     ) {
-        Row(verticalAlignment = Alignment.Top) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .clickable { if (step.completed) onUnfinish() else onFinish() }
+                    .padding(end = 13.dp, top = 4.dp, bottom = 4.dp)
+            ) {
+                CompletionMark(completed = step.completed)
+            }
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = campaign.title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = AppColors.paper,
+                    text = step.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (step.completed) AppColors.muted else AppColors.paper,
                 )
-                Spacer(Modifier.height(5.dp))
-                Text(
-                    text = metaLine(campaign, today),
-                    style = MonoMeta,
-                    // Ember once it has been quiet a while. The app no
-                    // longer resets anything nightly, so this is the only
-                    // thing left that can apply pressure — and it should
-                    // look like pressure rather than like a date.
-                    color = if (campaign.daysSinceProgress(today) >= STALE_AFTER_DAYS) {
-                        AppColors.ember
-                    } else {
-                        AppColors.muted
-                    },
-                )
+                step.campaignTitle?.let {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = it.uppercase(Locale.getDefault()),
+                        style = MonoMeta,
+                        color = AppColors.muted,
+                    )
+                }
             }
+            Spacer(Modifier.width(SpaceSm))
+            Text(
+                text = euros(valueCents),
+                style = MaterialTheme.typography.titleMedium,
+                color = if (step.completed) AppColors.sage else AppColors.ember,
+            )
             Box {
                 Text(
                     text = "⋯",
@@ -171,77 +189,38 @@ private fun PinnedCard(
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    if (!step.completed) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.week_unslot)) },
+                            onClick = { menuOpen = false; onUnslot() },
+                        )
+                    }
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.questlog_add_step)) },
-                        onClick = { menuOpen = false; adding = true },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.questlog_unpin)) },
-                        onClick = { menuOpen = false; onUnpin() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.campaign_complete)) },
-                        onClick = { menuOpen = false; onCompleteCampaign() },
+                        text = { Text(stringResource(R.string.week_strike)) },
+                        onClick = { menuOpen = false; onStrike() },
                     )
                 }
             }
         }
 
-        Spacer(Modifier.height(SpaceMd))
-
-        val next = campaign.nextStep
-        when {
-            adding -> InlineEntry(
-                placeholder = stringResource(R.string.questlog_step_placeholder),
-                onCommit = { adding = false; onAddStep(it) },
-                onCancel = { adding = false },
-            )
-
-            next != null -> Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    // The whole row, as on the widget and as the old Today
-                    // screen did: one grammar across every surface.
-                    .clickable { onComplete(next) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CompletionMark(completed = false)
-                Spacer(Modifier.width(13.dp))
-                Text(
-                    text = next.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = AppColors.paper,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            // Pinned with nothing to do. Not an error — it is what a
-            // campaign looks like between deciding to push it and knowing
-            // what the next move is, and the fix belongs right here.
-            else -> GhostAction(
-                text = stringResource(R.string.questlog_no_step),
-                onClick = { adding = true },
-                tint = AppColors.ember,
-            )
-        }
-
-        if (campaign.openSteps.size > 1) {
+        if (step.level > 0) {
             Spacer(Modifier.height(SpaceSm))
             Text(
                 text = pluralStringResource(
-                    R.plurals.questlog_waiting,
-                    campaign.openSteps.size - 1,
-                    campaign.openSteps.size - 1,
+                    R.plurals.week_carried,
+                    step.level,
+                    step.level,
+                    step.slots,
                 ).uppercase(Locale.getDefault()),
                 style = MonoMeta,
-                color = AppColors.muted,
+                color = AppColors.ember,
             )
         }
     }
 }
 
 @Composable
-private fun EmptySlot(hasAny: Boolean, onClick: () -> Unit) {
+private fun EmptySlot(valueCents: Int, hasPool: Boolean, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -249,35 +228,20 @@ private fun EmptySlot(hasAny: Boolean, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(SpaceMd),
     ) {
-        Text(
-            text = stringResource(
-                if (hasAny) R.string.questlog_slot_free else R.string.questlog_slot_first
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = AppColors.muted,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GhostAction(
+                text = stringResource(
+                    if (hasPool) R.string.week_pick else R.string.week_pick_first
+                ),
+                onClick = onClick,
+                tint = AppColors.ember,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = euros(valueCents),
+                style = MonoMeta,
+                color = AppColors.muted,
+            )
+        }
     }
 }
-
-@Composable
-private fun metaLine(campaign: Campaign, today: LocalDate): String {
-    val quiet = campaign.daysSinceProgress(today).toInt()
-    val done = campaign.stepsTaken
-    return listOf(
-        pluralStringResource(R.plurals.campaign_meta_steps, done, done),
-        if (campaign.lastProgress == null) {
-            stringResource(R.string.questlog_never)
-        } else {
-            pluralStringResource(R.plurals.questlog_quiet, quiet, quiet)
-        },
-    ).joinToString(" · ").uppercase(Locale.getDefault())
-}
-
-/**
- * When silence starts being worth pointing at.
- *
- * A week, because anything shorter turns an ordinary busy stretch into a
- * reproach — and the whole premise of the rework is that these things move
- * slowly and that is allowed.
- */
-private const val STALE_AFTER_DAYS = 7

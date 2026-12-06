@@ -101,4 +101,60 @@ interface StepDao {
 
     @Query("DELETE FROM daily_tasks WHERE id = :id")
     suspend fun delete(id: Long)
+
+    // ===== The week =====
+
+    /**
+     * What is slotted into a given week, finished or not.
+     *
+     * Completed items stay in the week deliberately: a slot is spent when
+     * it is used, not freed when it is finished. Otherwise a good Monday
+     * would buy you three more slots and the weekly budget would mean
+     * nothing.
+     */
+    @Query(
+        """
+        SELECT t.*, c.title AS campaignTitle
+        FROM daily_tasks t
+        LEFT JOIN campaigns c ON c.id = t.campaignId
+        WHERE t.weekStart = :weekStart
+        ORDER BY t.level DESC, t.id ASC
+        """
+    )
+    fun observeWeek(weekStart: String): Flow<List<StepWithCampaign>>
+
+    /** Unfinished leftovers from any week before this one. */
+    @Query(
+        "SELECT * FROM daily_tasks " +
+            "WHERE completed = 0 AND weekStart IS NOT NULL AND weekStart < :weekStart"
+    )
+    suspend fun strandedBefore(weekStart: String): List<StepEntity>
+
+    /** In the pool: never slotted, or returned there after a missed week. */
+    @Query(
+        """
+        SELECT t.*, c.title AS campaignTitle
+        FROM daily_tasks t
+        LEFT JOIN campaigns c ON c.id = t.campaignId
+        WHERE t.completed = 0 AND t.weekStart IS NULL
+        ORDER BY t.misses DESC, t.id ASC
+        """
+    )
+    fun observePool(): Flow<List<StepWithCampaign>>
+
+    @Query("UPDATE daily_tasks SET weekStart = :weekStart, level = :level WHERE id = :id")
+    suspend fun setWeek(id: Long, weekStart: String?, level: Int)
+
+    @Query("UPDATE daily_tasks SET misses = misses + 1 WHERE id = :id")
+    suspend fun countMiss(id: Long)
+
+    @Query("UPDATE daily_tasks SET completed = 1, completedOn = :on, earnedCents = :cents WHERE id = :id")
+    suspend fun finish(id: Long, on: String, cents: Int)
+
+    /** Slots already spoken for this week, finished or not. */
+    @Query("SELECT COALESCE(SUM(level + 1), 0) FROM daily_tasks WHERE weekStart = :weekStart")
+    suspend fun usedSlots(weekStart: String): Int
+
+    @Query("UPDATE daily_tasks SET earnedCents = 0 WHERE id = :id")
+    suspend fun clearEarned(id: Long)
 }

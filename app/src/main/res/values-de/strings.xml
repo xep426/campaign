@@ -35,6 +35,7 @@
     <string name="turns_at">Der Tag schlägt um %1$s um</string>
     <string name="tab_campaigns">Kampagnen</string>
     <string name="tab_history">Verlauf</string>
+    <string name="tab_rewards">Belohnungen</string>
 
     <!-- ── Plätze ──────────────────────────────────────────────────── -->
     <string name="slot_placeholder">Etwas, das zählt…</string>
@@ -190,4 +191,42 @@
     <string name="settings_budget">Wochenbudget</string>
     <string name="settings_budget_per_slot">≈ %1$s € je Vorhaben</string>
     <string name="settings_done">Fertig</string>
+
+    <!-- ===== Die Woche ===== -->
+    <string name="week_title">Diese Woche</string>
+    <string name="week_earned">%1$s von %2$s verdient</string>
+    <string name="week_unslot">Zurück in den Vorrat</string>
+    <string name="week_strike">Streichen</string>
+    <string name="week_pick">Platz füllen</string>
+    <string name="week_pick_first">Erstes Vorhaben anlegen</string>
+    <string name="week_pick_title">Was kommt in die Woche?</string>
+    <string name="week_pool_empty">Der Vorrat ist leer.</string>
+    <string name="week_takes_slots">belegt %1$d Plätze</string>
+    <string name="week_new_placeholder">Neues Vorhaben</string>
+    <plurals name="week_carried">
+        <item quantity="one">einmal übernommen · belegt %2$d Plätze</item>
+        <item quantity="other">%1$d× übernommen · belegt %2$d Plätze</item>
+    </plurals>
+
+    <!-- ===== Belohnungen ===== -->
+    <string name="rewards_balance">Guthaben</string>
+    <string name="rewards_ledger">%1$s verdient · %2$s ausgegeben</string>
+    <string name="rewards_wanted">Will ich haben</string>
+    <string name="rewards_wanted_empty">Noch nichts eingetragen. Was wolltest du dir schon immer holen?</string>
+    <string name="rewards_new">Belohnung anlegen</string>
+    <string name="rewards_got">Geholt</string>
+    <string name="rewards_within_reach">reicht</string>
+    <string name="rewards_missing">noch %1$s</string>
+    <string name="rewards_redeem">Holen</string>
+    <string name="rewards_delete">Löschen</string>
+    <string name="rewards_unredeem">Doch nicht geholt</string>
+    <string name="rewards_new_title">Neue Belohnung</string>
+    <string name="rewards_name_placeholder">Was willst du dir holen?</string>
+    <string name="rewards_price_placeholder">Preis in Euro</string>
+    <string name="rewards_add">Eintragen</string>
+
+    <string name="msg_week_full">Die Woche ist voll.</string>
+    <string name="msg_struck">„%1$s" gestrichen</string>
+    <string name="msg_redeemed">„%1$s" geholt</string>
+    <string name="msg_not_enough">Guthaben reicht noch nicht.</string>
 </resources>

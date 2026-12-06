@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,6 +29,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import io.github.xep426.campaign.R
+import io.github.xep426.campaign.domain.model.Step
 import io.github.xep426.campaign.ui.theme.AppColors
 import io.github.xep426.campaign.ui.theme.MonoLabel
 import io.github.xep426.campaign.ui.theme.MonoMeta
@@ -320,4 +324,137 @@ private fun Stepper(label: String, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 8.dp),
     )
+}
+
+/**
+ * Choosing what goes into a free slot.
+ *
+ * The pool and the "write a new one" field in the same sheet, because the
+ * honest answer to "what should I do this week" is sometimes a thing you
+ * already wrote down and sometimes one you have not. Making those two
+ * different journeys would push people toward whichever is fewer taps,
+ * which is not a basis for deciding what to do with a week.
+ *
+ * Sorted most-avoided first by the query behind it: the thing you have
+ * been dodging is the thing worth being offered first.
+ */
+@Composable
+fun SlotPickerDialog(
+    pool: List<Step>,
+    onPick: (Step) -> Unit,
+    onCreate: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        DialogCard {
+            Text(
+                text = stringResource(R.string.week_pick_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = AppColors.paper,
+            )
+
+            if (pool.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.week_pool_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppColors.muted,
+                )
+            } else {
+                LazyColumn(modifier = Modifier.heightIn(max = 280.dp)) {
+                    items(pool, key = { it.id }) { step ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onPick(step) }
+                                .padding(vertical = 11.dp),
+                        ) {
+                            Text(
+                                text = step.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = AppColors.paper,
+                            )
+                            val meta = listOfNotNull(
+                                step.campaignTitle,
+                                // Shown because it changes what the thing
+                                // costs the week: something carried takes
+                                // the room it took before.
+                                if (step.level > 0) {
+                                    stringResource(R.string.week_takes_slots, step.slots)
+                                } else {
+                                    null
+                                },
+                            )
+                            if (meta.isNotEmpty()) {
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    text = meta.joinToString(" · ").uppercase(Locale.getDefault()),
+                                    style = MonoMeta,
+                                    color = if (step.level > 0) AppColors.ember else AppColors.muted,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            InlineEntry(
+                placeholder = stringResource(R.string.week_new_placeholder),
+                onCommit = { onDismiss(); onCreate(it) },
+                onCancel = { },
+            )
+        }
+    }
+}
+
+/**
+ * Adding something you want: a name and what the shop charges.
+ *
+ * A free text field for the price rather than a stepper, unlike the
+ * weekly budget. The budget is a judgement you round to fives; a price is
+ * a fact you copy off a page, and 249 is not reachable in increments.
+ *
+ * Digits only, parsed as whole euros. Cents on a wish list are false
+ * precision — nobody saves up for 249,99 differently than for 250.
+ */
+@Composable
+fun NewRewardDialog(
+    onConfirm: (String, Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var title by remember { mutableStateOf("") }
+    var price by remember { mutableStateOf("") }
+    val euros = price.filter { it.isDigit() }.take(5).toIntOrNull() ?: 0
+
+    Dialog(onDismissRequest = onDismiss) {
+        DialogCard {
+            Text(
+                text = stringResource(R.string.rewards_new_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = AppColors.paper,
+            )
+
+            SlotTextField(
+                value = title,
+                onValueChange = { title = it },
+                placeholder = stringResource(R.string.rewards_name_placeholder),
+            )
+            FieldUnderline(focused = false)
+
+            SlotTextField(
+                value = price,
+                onValueChange = { price = it.filter { c -> c.isDigit() }.take(5) },
+                placeholder = stringResource(R.string.rewards_price_placeholder),
+                imeAction = ImeAction.Done,
+                onImeAction = { if (title.isNotBlank() && euros > 0) onConfirm(title, euros * 100) },
+            )
+            FieldUnderline(focused = false)
+
+            PrimaryButton(
+                text = stringResource(R.string.rewards_add),
+                onClick = { if (title.isNotBlank() && euros > 0) onConfirm(title, euros * 100) },
+                enabled = title.isNotBlank() && euros > 0,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }

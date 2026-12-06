@@ -155,3 +155,64 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         }
     }
 }
+
+/**
+ * 4 → 5: the week, the ladder, and money.
+ *
+ * The questlog asked and never gave. Three campaigns sat there being
+ * pushed, a counter said how long you had ignored them, and finishing one
+ * produced a tick. That is an app that only ever takes — which is what it
+ * felt like, and why it went unused.
+ *
+ * So the week earns money now. A week holds three slots, one slot is a
+ * third of a weekly budget you set, and finishing an undertaking credits
+ * what its slots were worth. The credit buys real things at real prices
+ * from a list you keep.
+ *
+ * And avoidance is priced instead of scolded: something left undone
+ * climbs a ladder, taking two slots next week and three the week after,
+ * earning the same multiple. By the third week it IS the week — not
+ * because the app says so, but because there is no room left beside it.
+ *
+ * Four columns and one table, all additive:
+ *  - weekStart   — which week it is slotted into, null while in the pool.
+ *  - level       — rung on the ladder; occupies level+1 slots.
+ *  - misses      — weeks slotted and not finished; picks who climbs.
+ *  - earnedCents — frozen at completion, so a later budget change cannot
+ *                  rewrite what a past week paid.
+ *
+ * EVERY NOT NULL COLUMN DECLARES ITS DEFAULT IN THE ENTITY TOO. SQLite
+ * will not add a NOT NULL column without a DEFAULT, Room compares default
+ * values when it validates, and a silent mismatch there is what made
+ * MIGRATION_3_4 roll back and crash the app on every launch for seven
+ * weeks. The schema this writes and the schema the entities describe have
+ * to be the same sentence.
+ *
+ * campaigns.slot joins the dead-column pile. Campaigns are categories now
+ * — nothing is pinned to a questlog that no longer exists.
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE daily_tasks ADD COLUMN weekStart TEXT")
+        db.execSQL("ALTER TABLE daily_tasks ADD COLUMN level INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE daily_tasks ADD COLUMN misses INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE daily_tasks ADD COLUMN earnedCents INTEGER NOT NULL DEFAULT 0")
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `rewards` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `title` TEXT NOT NULL,
+                `priceCents` INTEGER NOT NULL,
+                `createdAt` TEXT NOT NULL,
+                `redeemedOn` TEXT
+            )
+            """.trimIndent()
+        )
+
+        // Nothing is pinned any more; the three places are a week, not a
+        // shelf. Clearing the column rather than dropping it, for the
+        // usual reason: dropping one means rebuilding the table.
+        db.execSQL("UPDATE campaigns SET slot = NULL")
+    }
+}

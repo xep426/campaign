@@ -7,10 +7,12 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import io.github.xep426.campaign.data.settings.SettingsRepository
 import io.github.xep426.campaign.domain.model.Campaign
-import io.github.xep426.campaign.domain.repository.CampaignRepository
 import io.github.xep426.campaign.domain.repository.StepRepository
+import io.github.xep426.campaign.domain.model.Week
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -25,11 +27,12 @@ import java.time.LocalDate
  * instead, because there is nothing to tick.
  */
 data class WidgetSlot(
-    val campaignTitle: String,
-    val stepId: Long?,
-    val stepTitle: String?,
-    /** Days since this campaign last moved — the card's quiet reproach. */
-    val quietDays: Long,
+    val stepId: Long,
+    val stepTitle: String,
+    val campaignTitle: String?,
+    val slots: Int,
+    val completed: Boolean,
+    val valueCents: Int,
 )
 
 /**
@@ -39,43 +42,52 @@ data class WidgetSlot(
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface WidgetEntryPoint {
-    fun campaignRepository(): CampaignRepository
     fun stepRepository(): StepRepository
+    fun settingsRepository(): SettingsRepository
 }
 
 /**
- * The pinned campaigns, positioned.
+ * This week, positioned.
  *
- * Index is the slot, so a campaign pinned to III draws third even with I
- * and II free — the widget shows the same three places the app does, or
- * the two surfaces disagree about which one is "the second".
+ * Index is the place, so a free one still draws as a gap — the card shows
+ * the same three places the app does, or the two surfaces disagree about
+ * how much of the week is spent.
  *
- * The day rule this used to carry is gone with the day. The only date left
- * is today's, and only so a row can say how long it has been quiet.
+ * An undertaking that has climbed the ladder occupies more than one
+ * place, and takes them here too. A card that showed it as one row would
+ * be hiding exactly the thing the escalation is for.
  */
-fun pinnedSlotsFlow(context: Context, today: LocalDate): Flow<List<WidgetSlot?>> {
-    val repository = EntryPointAccessors
+fun weekSlotsFlow(context: Context, today: LocalDate): Flow<List<WidgetSlot?>> {
+    val entry = EntryPointAccessors
         .fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
-        .campaignRepository()
 
-    return repository.active().map { campaigns ->
-        (0 until Campaign.SLOTS).map { slot ->
-            campaigns.firstOrNull { it.slot == slot }?.let { campaign ->
-                val next = campaign.nextStep
-                WidgetSlot(
-                    campaignTitle = campaign.title,
-                    stepId = next?.id,
-                    stepTitle = next?.title,
-                    quietDays = campaign.daysSinceProgress(today),
-                )
-            }
+    return combine(
+        entry.stepRepository().week(Week.startOf(today)),
+        entry.settingsRepository().weeklyBudget,
+    ) { steps, budget ->
+        val slotValue = Week.slotValueCents(budget)
+        val places = ArrayList<WidgetSlot?>(Week.SLOTS)
+        for (step in steps) {
+            val slot = WidgetSlot(
+                stepId = step.id,
+                stepTitle = step.title,
+                campaignTitle = step.campaignTitle,
+                slots = step.slots,
+                completed = step.completed,
+                valueCents = step.slots * slotValue,
+            )
+            // One entry per place it occupies, so the card is as full as
+            // the week is. Repeats are drawn as one taller row.
+            repeat(step.slots) { places += slot }
         }
+        while (places.size < Week.SLOTS) places += null
+        places.take(Week.SLOTS)
     }
 }
 
 /** First emission only, for the frame drawn before the flow is collected. */
-suspend fun loadPinnedSlots(context: Context, today: LocalDate): List<WidgetSlot?> =
-    pinnedSlotsFlow(context, today).first()
+suspend fun loadWeekSlots(context: Context, today: LocalDate): List<WidgetSlot?> =
+    weekSlotsFlow(context, today).first()
 
 /**
  * Manifest-registered entry point — the system talks to this receiver;

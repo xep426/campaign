@@ -34,9 +34,27 @@ data class Step(
     /**
      * Null while open.
      *
-     * The one date the app still cares about: a campaign's staleness is
-     * the gap since its most recent completed step, and that gap is the
-     * pressure the nightly reset used to supply.
+     * The one date the app still cares about on a finished step: it dates
+     * the entry in the ledger.
      */
     val completedOn: LocalDate? = null,
-)
+    /** The Monday of the week it is slotted into, null while in the pool. */
+    val weekStart: LocalDate? = null,
+    /** Rung on the escalation ladder: 0, 1 or 2. See [Week.MAX_LEVEL]. */
+    val level: Int = 0,
+    /** Weeks slotted and not finished — avoidance, counted not guessed. */
+    val misses: Int = 0,
+    /** What it paid, frozen at completion so a budget change cannot move it. */
+    val earnedCents: Int = 0,
+) {
+    /**
+     * How much of the week this takes, and therefore what it pays.
+     *
+     * One rule, not two: a slot is worth a third of the weekly budget, and
+     * something that has been dodged takes more slots. The multiplier
+     * people expect is not a separate mechanism — it falls out of this.
+     */
+    val slots: Int get() = level + 1
+
+    val isSlotted: Boolean get() = weekStart != null
+}

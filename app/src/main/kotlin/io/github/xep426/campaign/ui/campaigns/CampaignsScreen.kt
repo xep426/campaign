@@ -65,14 +65,10 @@ import java.util.Locale
 fun CampaignsScreen(
     state: CampaignsUiState,
     onCreate: (String) -> Unit,
-    onPin: (Campaign) -> Unit,
-    onUnpin: (Campaign) -> Unit,
     onRename: (Campaign, String) -> Unit,
     onSetNotes: (Campaign, String) -> Unit,
-    onComplete: (Campaign) -> Unit,
     onDelete: (Campaign) -> Unit,
     onAddStep: (Campaign, String) -> Unit,
-    onToggleStep: (Step) -> Unit,
     onDeleteStep: (Step) -> Unit,
     onMoveStep: (Campaign, Int, Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -111,15 +107,10 @@ fun CampaignsScreen(
             CampaignCard(
                 campaign = campaign,
                 today = state.today,
-                slotsFree = state.slotsFree,
-                onPin = { onPin(campaign) },
-                onUnpin = { onUnpin(campaign) },
                 onRename = { renaming = campaign },
                 onSetNotes = { onSetNotes(campaign, it) },
-                onComplete = { onComplete(campaign) },
                 onDelete = { deleting = campaign },
                 onAddStep = { onAddStep(campaign, it) },
-                onToggleStep = onToggleStep,
                 onDeleteStep = onDeleteStep,
                 onMoveStep = { from, to -> onMoveStep(campaign, from, to) },
             )
@@ -169,15 +160,10 @@ fun CampaignsScreen(
 private fun CampaignCard(
     campaign: Campaign,
     today: LocalDate,
-    slotsFree: Boolean,
-    onPin: () -> Unit,
-    onUnpin: () -> Unit,
     onRename: () -> Unit,
     onSetNotes: (String) -> Unit,
-    onComplete: () -> Unit,
     onDelete: () -> Unit,
     onAddStep: (String) -> Unit,
-    onToggleStep: (Step) -> Unit,
     onDeleteStep: (Step) -> Unit,
     onMoveStep: (Int, Int) -> Unit,
 ) {
@@ -190,33 +176,16 @@ private fun CampaignCard(
         modifier = Modifier
             .fillMaxWidth()
             .background(AppColors.surfaceCard, RoundedCornerShape(16.dp))
-            .border(
-                1.dp,
-                // A pinned campaign carries an ember edge. It is the only
-                // difference between the two states on this screen, and
-                // the state is worth seeing without reading anything.
-                if (campaign.isPinned) AppColors.ember.copy(alpha = 0.45f) else AppColors.line,
-                RoundedCornerShape(16.dp),
-            )
+            .border(1.dp, AppColors.line, RoundedCornerShape(16.dp))
             .padding(SpaceMd),
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (campaign.isPinned) {
-                        Text(
-                            text = Campaign.numeralFor(campaign.slot ?: 0),
-                            style = MonoMeta,
-                            color = AppColors.ember,
-                        )
-                        Spacer(Modifier.width(9.dp))
-                    }
-                    Text(
-                        text = campaign.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = AppColors.paper,
-                    )
-                }
+Text(
+                    text = campaign.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = AppColors.paper,
+                )
                 Spacer(Modifier.height(5.dp))
                 val days = campaign.daysRunning(today).toInt()
                 Text(
@@ -243,23 +212,6 @@ private fun CampaignCard(
                 )
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(
-                                    if (campaign.isPinned) R.string.questlog_unpin
-                                    else R.string.campaign_pin
-                                )
-                            )
-                        },
-                        // Offered even with no slot free: the refusal says
-                        // the limit exists, where a greyed-out row would
-                        // just look broken.
-                        onClick = {
-                            menuOpen = false
-                            if (campaign.isPinned) onUnpin() else onPin()
-                        },
-                    )
-                    DropdownMenuItem(
                         text = { Text(stringResource(R.string.questlog_add_step)) },
                         onClick = { menuOpen = false; expanded = true; adding = true },
                     )
@@ -277,10 +229,6 @@ private fun CampaignCard(
                             )
                         },
                         onClick = { menuOpen = false; notesOpen = !notesOpen },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.campaign_complete)) },
-                        onClick = { menuOpen = false; onComplete() },
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.campaign_delete)) },
@@ -326,7 +274,6 @@ private fun CampaignCard(
                     step = step,
                     canMoveUp = index > 0,
                     canMoveDown = index < campaign.openSteps.size - 1,
-                    onToggle = { onToggleStep(step) },
                     onDelete = { onDeleteStep(step) },
                     onMoveUp = { onMoveStep(index, index - 1) },
                     onMoveDown = { onMoveStep(index, index + 1) },
@@ -362,7 +309,6 @@ private fun StepRow(
     step: Step,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
-    onToggle: () -> Unit,
     onDelete: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
@@ -373,13 +319,12 @@ private fun StepRow(
         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .clickable(onClick = onToggle)
-                .padding(vertical = 4.dp, horizontal = 2.dp)
-        ) {
-            CompletionMark(completed = step.completed, size = 18.dp)
-        }
+// NOT tappable here, and that is the rule rather than an
+        // oversight: finishing is what earns money, and money is only
+        // earned in the week. A tick available from the pool would let
+        // the three weekly places be bypassed entirely, and with them
+        // the budget that keeps the ledger from printing.
+        CompletionMark(completed = step.completed, size = 18.dp)
         Spacer(Modifier.width(11.dp))
         Text(
             text = step.title,

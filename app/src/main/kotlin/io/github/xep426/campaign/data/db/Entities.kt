@@ -70,6 +70,44 @@ data class StepEntity(
     val position: Int = 0,
     /** ISO-8601, null while open. Sorts and compares correctly as text. */
     val completedOn: String? = null,
+    /**
+     * The Monday of the week this is slotted into, or null while it sits
+     * in the pool.
+     *
+     * A date rather than a week number, because ISO week numbers wrap at
+     * the year boundary and every comparison then needs two fields. A
+     * Monday sorts, compares and subtracts like any other date.
+     */
+    val weekStart: String? = null,
+    /**
+     * How far up the escalation ladder this has climbed: 0, 1 or 2.
+     *
+     * It occupies `level + 1` of the week's three slots and earns the same
+     * multiple. Something unfinished for two weeks therefore takes the
+     * whole week and pays the whole week — it does not nag, it simply
+     * leaves no room for anything else.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val level: Int = 0,
+    /**
+     * How many weeks this has been slotted and not finished.
+     *
+     * The measure of avoidance, counted rather than guessed. When a week
+     * ends with several things undone, this picks which one climbs the
+     * ladder — otherwise you would pick, and you would pick the pleasant
+     * one, which is exactly the behaviour the ladder exists to catch.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val misses: Int = 0,
+    /**
+     * What it paid, in cents, frozen at the moment it was finished.
+     *
+     * Stored rather than recomputed, because the weekly budget can change
+     * and a past week's earnings must not move with it. What you earned
+     * then is what you earned.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val earnedCents: Int = 0,
 ) {
     /** The day it was added — the surviving half of [date]. */
     val addedOn: String get() = date
@@ -121,6 +159,10 @@ data class StepWithCampaign(
         completed = step.completed,
         addedOn = LocalDate.parse(step.addedOn),
         completedOn = step.completedOn?.let(LocalDate::parse),
+        weekStart = step.weekStart?.let(LocalDate::parse),
+        level = step.level,
+        misses = step.misses,
+        earnedCents = step.earnedCents,
     )
 }
 
@@ -144,4 +186,26 @@ fun CampaignEntity.toDomain(
     slot = slot,
     openSteps = openSteps,
     doneSteps = doneSteps,
+)
+
+/**
+ * Something you want to buy yourself, and what the shop charges for it.
+ *
+ * THE PRICE IS NOT YOURS TO SET, which is the whole reason this works.
+ * An earlier sketch had self-assigned points, and with points you are both
+ * the central bank and the shopper — when you want the headset badly
+ * enough, the price drops. In euros the shop decides, and the only number
+ * you choose is how much a week of your own effort is worth.
+ *
+ * Cents, not euros, and not a Double: money in a floating-point type is a
+ * rounding error waiting to be noticed at the worst moment.
+ */
+@Entity(tableName = "rewards")
+data class RewardEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val priceCents: Int,
+    val createdAt: String,
+    /** ISO-8601 once bought, null while it is still something you want. */
+    val redeemedOn: String? = null,
 )

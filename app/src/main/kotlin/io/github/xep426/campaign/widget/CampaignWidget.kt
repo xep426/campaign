@@ -41,7 +41,8 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import io.github.xep426.campaign.MainActivity
 import io.github.xep426.campaign.R
-import io.github.xep426.campaign.domain.model.Campaign
+import io.github.xep426.campaign.domain.model.Week
+import io.github.xep426.campaign.ui.components.euros
 import io.github.xep426.campaign.ui.theme.DuskPalette
 import kotlinx.coroutines.flow.flowOf
 import java.time.LocalDate
@@ -114,9 +115,9 @@ class CampaignWidget : GlanceAppWidget() {
         // A widget that cannot read the database still has to draw
         // something, and three empty places is the honest answer — it is
         // what an untouched questlog looks like anyway.
-        val empty = List<WidgetSlot?>(Campaign.SLOTS) { null }
-        val firstPaint = runCatching { loadPinnedSlots(context, today) }.getOrDefault(empty)
-        val live = runCatching { pinnedSlotsFlow(context, today) }.getOrDefault(flowOf(empty))
+        val empty = List<WidgetSlot?>(Week.SLOTS) { null }
+        val firstPaint = runCatching { loadWeekSlots(context, today) }.getOrDefault(empty)
+        val live = runCatching { weekSlotsFlow(context, today) }.getOrDefault(flowOf(empty))
 
         // Resolved here, not in composition: a Glance widget has no
         // Compose resource environment, so strings come off the context
@@ -200,7 +201,8 @@ class CampaignWidget : GlanceAppWidget() {
                     )
                     Spacer(modifier = GlanceModifier.defaultWeight())
                     Text(
-                        text = slots.count { it != null }.toString() + "/" + Campaign.SLOTS,
+                        text = euros(slots.filterNotNull().distinctBy { it.stepId }
+                            .filter { it.completed }.sumOf { it.valueCents }),
                         style = TextStyle(
                             color = ColorProvider(DuskPalette.ember),
                             fontSize = metrics.dateSize,
@@ -275,7 +277,7 @@ class CampaignWidget : GlanceAppWidget() {
                 // nothing to finish, and deciding the next move needs a
                 // keyboard the home screen does not have.
                 .clickable(
-                    if (slot?.stepId == null) {
+                    if (slot == null || slot.completed) {
                         actionStartActivity<MainActivity>()
                     } else {
                         actionRunCallback<CompleteStepAction>(
@@ -289,7 +291,7 @@ class CampaignWidget : GlanceAppWidget() {
             // to give it a gutter without squeezing the title.
             if (metrics.showNumerals) {
                 Text(
-                    text = Campaign.numeralFor(index),
+                    text = (index + 1).toString(),
                     style = TextStyle(
                         color = ColorProvider(
                             if (slot == null) DuskPalette.muted else DuskPalette.emberDeep
@@ -304,7 +306,7 @@ class CampaignWidget : GlanceAppWidget() {
             // A free place gets a plus, a campaign with a step gets a ring,
             // a campaign without one gets the plus too — in every case the
             // mark says what a tap will do rather than what the row is.
-            if (slot?.stepId == null) {
+            if (slot == null) {
                 Text(
                     text = "+",
                     style = TextStyle(
@@ -317,7 +319,10 @@ class CampaignWidget : GlanceAppWidget() {
                 )
             } else {
                 Image(
-                    provider = ImageProvider(R.drawable.widget_dot_open),
+                    provider = ImageProvider(
+                        if (slot.completed) R.drawable.widget_dot_done
+                        else R.drawable.widget_dot_open
+                    ),
                     contentDescription = null,
                     modifier = GlanceModifier.size(metrics.markSize),
                 )
@@ -331,11 +336,15 @@ class CampaignWidget : GlanceAppWidget() {
             // are not doing anything about.
             Column(modifier = GlanceModifier.defaultWeight()) {
                 Text(
-                    text = slot?.campaignTitle ?: emptyLabel,
+                    text = slot?.let { euros(it.valueCents) } ?: emptyLabel,
                     maxLines = 1,
                     style = TextStyle(
                         color = ColorProvider(
-                            if (slot == null) DuskPalette.muted else DuskPalette.ember
+                            when {
+                                slot == null -> DuskPalette.muted
+                                slot.completed -> DuskPalette.sage
+                                else -> DuskPalette.ember
+                            }
                         ),
                         fontSize = metrics.dateSize,
                         fontWeight = FontWeight.Medium,
@@ -343,15 +352,17 @@ class CampaignWidget : GlanceAppWidget() {
                 )
                 if (slot != null) {
                     Text(
-                        text = slot.stepTitle ?: emptyLabel,
+                        text = slot.stepTitle,
                         maxLines = 1,
                         style = TextStyle(
                             color = ColorProvider(
-                                if (slot.stepTitle == null) DuskPalette.muted
-                                else DuskPalette.paper
+                                if (slot.completed) DuskPalette.muted else DuskPalette.paper
                             ),
                             fontSize = metrics.taskSize,
                             fontWeight = FontWeight.Normal,
+                            textDecoration =
+                                if (slot.completed) TextDecoration.LineThrough
+                                else TextDecoration.None,
                         ),
                     )
                 }

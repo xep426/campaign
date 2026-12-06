@@ -22,3 +22,17 @@ fun rememberDateFormat(@StringRes patternRes: Int): DateTimeFormatter {
     val pattern = stringResource(patternRes)
     return remember(pattern) { DateTimeFormatter.ofPattern(pattern) }
 }
+
+/**
+ * Cents as the app writes money: "16,67 €", but "50 €" when it is round.
+ *
+ * Trailing zeroes are noise on a number you read twenty times a day, and
+ * the budget — the figure the user actually sets — is always round. The
+ * ragged ones are the derived values, where the decimals are the point.
+ */
+fun euros(cents: Int): String {
+    val whole = cents / 100
+    val rest = cents % 100
+    return if (rest == 0) "$whole €"
+    else String.format(java.util.Locale.getDefault(), "%d,%02d €", whole, rest)
+}

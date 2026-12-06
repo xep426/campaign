@@ -5,6 +5,7 @@ import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
 import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 
 /**
@@ -35,11 +36,15 @@ class CompleteStepAction : ActionCallback {
     ) {
         val stepId = parameters[STEP_ID] ?: return
 
-        val repository = EntryPointAccessors
+        val entry = EntryPointAccessors
             .fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
-            .stepRepository()
 
-        repository.setCompleted(stepId, completed = true, on = LocalDate.now())
+        // The budget has to come from settings rather than a constant:
+        // what a slot pays is a third of it, and a card that credited a
+        // default while the app credited the real figure would put two
+        // different numbers into the same ledger.
+        val budget = entry.settingsRepository().weeklyBudget.first()
+        entry.stepRepository().finish(stepId, LocalDate.now(), budget)
 
         // Redrawn here rather than left to the repository's refresh, which
         // loses a race against Samsung's Freecess freezing the app process

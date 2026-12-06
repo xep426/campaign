@@ -27,6 +27,7 @@
     <string name="turns_at">The day turns at %1$s</string>
     <string name="tab_campaigns">Campaigns</string>
     <string name="tab_history">History</string>
+    <string name="tab_rewards">Rewards</string>
 
     <!-- ── Slots (shared by Today and the evening screen) ───────────── -->
     <string name="slot_placeholder">Something that matters…</string>
@@ -193,4 +194,42 @@
     <string name="settings_budget">Weekly budget</string>
     <string name="settings_budget_per_slot">≈ %1$s € per undertaking</string>
     <string name="settings_done">Done</string>
+
+    <!-- ===== The week ===== -->
+    <string name="week_title">This week</string>
+    <string name="week_earned">%1$s of %2$s earned</string>
+    <string name="week_unslot">Back to the pool</string>
+    <string name="week_strike">Strike out</string>
+    <string name="week_pick">Fill this place</string>
+    <string name="week_pick_first">Write your first undertaking</string>
+    <string name="week_pick_title">What goes into the week?</string>
+    <string name="week_pool_empty">The pool is empty.</string>
+    <string name="week_takes_slots">takes %1$d places</string>
+    <string name="week_new_placeholder">New undertaking</string>
+    <plurals name="week_carried">
+        <item quantity="one">carried once · takes %2$d places</item>
+        <item quantity="other">carried %1$d times · takes %2$d places</item>
+    </plurals>
+
+    <!-- ===== Rewards ===== -->
+    <string name="rewards_balance">Balance</string>
+    <string name="rewards_ledger">%1$s earned · %2$s spent</string>
+    <string name="rewards_wanted">Want</string>
+    <string name="rewards_wanted_empty">Nothing here yet. What have you always meant to buy?</string>
+    <string name="rewards_new">Add a reward</string>
+    <string name="rewards_got">Got it</string>
+    <string name="rewards_within_reach">within reach</string>
+    <string name="rewards_missing">%1$s to go</string>
+    <string name="rewards_redeem">Buy</string>
+    <string name="rewards_delete">Delete</string>
+    <string name="rewards_unredeem">Did not buy it</string>
+    <string name="rewards_new_title">New reward</string>
+    <string name="rewards_name_placeholder">What do you want?</string>
+    <string name="rewards_price_placeholder">Price in euros</string>
+    <string name="rewards_add">Add</string>
+
+    <string name="msg_week_full">The week is full.</string>
+    <string name="msg_struck">201c%1$s201d struck out</string>
+    <string name="msg_redeemed">Got 201c%1$s201d</string>
+    <string name="msg_not_enough">Not enough in the balance yet.</string>
 </resources>

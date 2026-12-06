@@ -24,10 +24,7 @@ import javax.inject.Inject
 data class CampaignsUiState(
     val today: LocalDate = LocalDate.now(),
     val active: List<Campaign> = emptyList(),
-) {
-    val pinnedCount: Int get() = active.count { it.isPinned }
-    val slotsFree: Boolean get() = pinnedCount < Campaign.SLOTS
-}
+)
 
 @HiltViewModel
 class CampaignsViewModel @Inject constructor(
@@ -61,26 +58,6 @@ class CampaignsViewModel @Inject constructor(
         _messages.tryEmit(uiMessage(R.string.msg_campaign_created, title.trim()))
     }
 
-    /**
-     * Pin, or say why not.
-     *
-     * The repository returns null when all three slots are taken rather
-     * than evicting someone — the cap is the product, and quietly making
-     * room for a fourth would dissolve it.
-     */
-    fun pin(campaign: Campaign) = viewModelScope.launch {
-        val slot = campaigns.pin(campaign.id)
-        _messages.tryEmit(
-            if (slot == null) uiMessage(R.string.msg_slots_full)
-            else uiMessage(R.string.msg_pinned, campaign.title)
-        )
-    }
-
-    fun unpin(campaign: Campaign) = viewModelScope.launch {
-        campaigns.unpin(campaign.id)
-        _messages.tryEmit(uiMessage(R.string.msg_unpinned, campaign.title))
-    }
-
     fun rename(campaign: Campaign, title: String) = viewModelScope.launch {
         campaigns.rename(campaign.id, title)
     }
@@ -89,22 +66,13 @@ class CampaignsViewModel @Inject constructor(
         campaigns.setNotes(campaign.id, notes)
     }
 
-    fun complete(campaign: Campaign) = viewModelScope.launch {
-        campaigns.complete(campaign.id, today.value)
-        _messages.tryEmit(uiMessage(R.string.msg_completed, campaign.title))
-    }
-
     fun delete(campaign: Campaign) = viewModelScope.launch {
         campaigns.delete(campaign.id)
         _messages.tryEmit(uiMessage(R.string.msg_campaign_deleted, campaign.title))
     }
 
     fun addStep(campaign: Campaign, title: String) = viewModelScope.launch {
-        steps.add(campaign.id, title)
-    }
-
-    fun toggleStep(step: Step) = viewModelScope.launch {
-        steps.setCompleted(step.id, !step.completed, today.value)
+        steps.add(title, campaign.id)
     }
 
     fun deleteStep(step: Step) = viewModelScope.launch {

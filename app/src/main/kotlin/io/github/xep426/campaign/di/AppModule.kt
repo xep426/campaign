@@ -3,14 +3,18 @@ package io.github.xep426.campaign.di
 import android.content.Context
 import androidx.room.Room
 import io.github.xep426.campaign.data.CampaignRepositoryImpl
+import io.github.xep426.campaign.data.RewardRepositoryImpl
 import io.github.xep426.campaign.data.StepRepositoryImpl
 import io.github.xep426.campaign.data.db.CampaignDao
 import io.github.xep426.campaign.data.db.CampaignDatabase
+import io.github.xep426.campaign.data.db.RewardDao
 import io.github.xep426.campaign.data.db.StepDao
 import io.github.xep426.campaign.data.db.MIGRATION_1_2
 import io.github.xep426.campaign.data.db.MIGRATION_2_3
 import io.github.xep426.campaign.data.db.MIGRATION_3_4
+import io.github.xep426.campaign.data.db.MIGRATION_4_5
 import io.github.xep426.campaign.domain.repository.CampaignRepository
+import io.github.xep426.campaign.domain.repository.RewardRepository
 import io.github.xep426.campaign.domain.repository.StepRepository
 import io.github.xep426.campaign.domain.repository.WidgetRefresher
 import io.github.xep426.campaign.widget.GlanceWidgetRefresher
@@ -33,10 +37,13 @@ object DatabaseModule {
             context,
             CampaignDatabase::class.java,
             "campaign.db"
-        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
 
     @Provides
     fun provideStepDao(db: CampaignDatabase): StepDao = db.stepDao()
+
+    @Provides
+    fun provideRewardDao(db: CampaignDatabase): RewardDao = db.rewardDao()
 
     @Provides
     fun provideCampaignDao(db: CampaignDatabase): CampaignDao = db.campaignDao()
@@ -49,6 +56,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindStepRepository(impl: StepRepositoryImpl): StepRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindRewardRepository(impl: RewardRepositoryImpl): RewardRepository
 
     @Binds
     @Singleton

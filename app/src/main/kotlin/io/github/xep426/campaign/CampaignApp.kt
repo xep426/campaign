@@ -44,10 +44,11 @@ import io.github.xep426.campaign.ui.SettingsViewModel
 import io.github.xep426.campaign.ui.UiMessage
 import io.github.xep426.campaign.ui.components.Hairline
 import io.github.xep426.campaign.ui.components.SettingsDialog
+import io.github.xep426.campaign.ui.components.SlotPickerDialog
 import io.github.xep426.campaign.ui.campaigns.CampaignsScreen
 import io.github.xep426.campaign.ui.campaigns.CampaignsViewModel
-import io.github.xep426.campaign.ui.history.HistoryScreen
-import io.github.xep426.campaign.ui.history.HistoryViewModel
+import io.github.xep426.campaign.ui.rewards.RewardsScreen
+import io.github.xep426.campaign.ui.rewards.RewardsViewModel
 import io.github.xep426.campaign.ui.theme.AppColors
 import io.github.xep426.campaign.ui.theme.CampaignTheme
 import io.github.xep426.campaign.ui.theme.DaylightPalette
@@ -61,7 +62,7 @@ import kotlinx.coroutines.launch
 private enum class Tab(@param:StringRes val labelRes: Int) {
     TODAY(R.string.tab_today),
     CAMPAIGNS(R.string.tab_campaigns),
-    HISTORY(R.string.tab_history),
+    HISTORY(R.string.tab_rewards),
 }
 
 /**
@@ -117,14 +118,25 @@ private fun MainShell(
                     }
                     Messages(vm.messages, snackbars)
 
+                    var picking by remember { mutableStateOf(false) }
+
                     QuestlogScreen(
                         state = state,
-                        onComplete = vm::complete,
-                        onAddStep = vm::addStep,
-                        onUnpin = vm::unpin,
-                        onCompleteCampaign = vm::complete,
-                        onGoToCampaigns = { tab = Tab.CAMPAIGNS },
+                        onFinish = vm::finish,
+                        onUnfinish = vm::unfinish,
+                        onUnslot = vm::unslot,
+                        onStrike = vm::strike,
+                        onPick = { picking = true },
                     )
+
+                    if (picking) {
+                        SlotPickerDialog(
+                            pool = state.pool,
+                            onPick = { picking = false; vm.slot(it) },
+                            onCreate = { vm.add(it, null) },
+                            onDismiss = { picking = false },
+                        )
+                    }
                 }
 
                 Tab.CAMPAIGNS -> {
@@ -139,24 +151,27 @@ private fun MainShell(
                     CampaignsScreen(
                         state = state,
                         onCreate = vm::create,
-                        onPin = vm::pin,
-                        onUnpin = vm::unpin,
                         onRename = vm::rename,
                         onSetNotes = vm::setNotes,
-                        onComplete = vm::complete,
                         onDelete = vm::delete,
                         onAddStep = vm::addStep,
-                        onToggleStep = vm::toggleStep,
                         onDeleteStep = vm::deleteStep,
                         onMoveStep = vm::moveStep,
                     )
                 }
 
                 Tab.HISTORY -> {
-                    val vm: HistoryViewModel = hiltViewModel()
+                    val vm: RewardsViewModel = hiltViewModel()
                     val state by vm.ui.collectAsStateWithLifecycle()
+                    Messages(vm.messages, snackbars)
 
-                    HistoryScreen(state = state, onReopen = vm::reopen)
+                    RewardsScreen(
+                        state = state,
+                        onAdd = vm::add,
+                        onRedeem = vm::redeem,
+                        onUnredeem = vm::unredeem,
+                        onDelete = vm::delete,
+                    )
                 }
             }
 
